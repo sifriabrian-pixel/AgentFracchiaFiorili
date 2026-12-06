@@ -441,9 +441,9 @@ async function connectWhatsApp() {
       const statusCode = (lastDisconnect?.error instanceof Boom)
         ? lastDisconnect.error.output?.statusCode : 0
 
-      if (statusCode === DisconnectReason.loggedOut) {
-        // Sesión revocada: limpiar archivos y salir → Railway reinicia y muestra QR
-        logger.error('🚫 Sesión cerrada (401). Limpiando sesión y reiniciando proceso...')
+      if (statusCode === DisconnectReason.loggedOut || statusCode === 405) {
+        // Sesión revocada o en conflicto: limpiar archivos y salir → Railway reinicia y muestra QR
+        logger.error(`🚫 Sesión cerrada (${statusCode}). Limpiando sesión y reiniciando proceso...`)
         try {
           const files = fs.readdirSync(SESSION_PATH)
           files.forEach(f => { try { fs.unlinkSync(path.join(SESSION_PATH, f)) } catch {} })
