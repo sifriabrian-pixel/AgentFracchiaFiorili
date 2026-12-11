@@ -480,7 +480,15 @@ async function connectWhatsApp() {
     const cutoff = Math.floor(Date.now() / 1000) - 48 * 60 * 60 // ignorar mensajes de más de 48hs
     for (const msg of messages) {
       if ((msg.messageTimestamp || 0) < cutoff) continue
-      await handleMessage(sock, msg)
+      try {
+        await handleMessage(sock, msg)
+      } catch (err) {
+        if (err?.message?.includes('MessageCounterError') || err?.message?.includes('Key used already')) {
+          logger.warn('⚠️  Error de cifrado libsignal (mensaje ignorado)')
+        } else {
+          logger.error({ err }, '❌ Error procesando mensaje')
+        }
+      }
     }
   })
 
@@ -488,6 +496,17 @@ async function connectWhatsApp() {
 }
 
 // ─── ARRANQUE ──────────────────────────────────────────────────────────────
+
+// Errores de cifrado libsignal (claves viejas tras reconexión) — ignorar sin crashear
+process.on('unhandledRejection', (err) => {
+  if (err?.message?.includes('MessageCounterError') || err?.message?.includes('Key used already')) {
+    logger.warn('⚠️  Error de cifrado libsignal ignorado (mensaje con claves viejas)')
+    return
+  }
+  logger.fatal({ err }, '💥 Unhandled rejection')
+  process.exit(1)
+})
+
 connectWhatsApp().catch(err => {
   logger.fatal({ err }, '💥 Error fatal al iniciar')
   process.exit(1)
