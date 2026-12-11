@@ -499,8 +499,14 @@ async function connectWhatsApp() {
 
 // Errores de cifrado libsignal (claves viejas tras reconexión) — ignorar sin crashear
 process.on('unhandledRejection', (err) => {
-  if (err?.message?.includes('MessageCounterError') || err?.message?.includes('Key used already')) {
-    logger.warn('⚠️  Error de cifrado libsignal ignorado (mensaje con claves viejas)')
+  const msg = err?.message || ''
+  // Errores transitorios de Baileys por mensajes acumulados con claves viejas — ignorar
+  if (
+    msg.includes('MessageCounterError') ||
+    msg.includes('Key used already') ||
+    msg === 'bad-request'
+  ) {
+    logger.warn(`⚠️  Error Baileys ignorado: ${msg}`)
     return
   }
   logger.fatal({ err }, '💥 Unhandled rejection')
