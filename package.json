@@ -1,7 +1,7 @@
 {
   "name": "fracchia-agent",
-  "version": "1.0.0",
-  "description": "Agente WhatsApp IA — Fracchia-Fiorioli Propiedades",
+  "version": "2.0.0",
+  "description": "Agente WhatsApp IA — Fracchia-Fiorioli Propiedades (Kapso / Meta Cloud API)",
   "main": "index.js",
   "type": "module",
   "scripts": {
@@ -11,16 +11,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",
-    "@hapi/boom": "^10.0.1",
-    "@whiskeysockets/baileys": "^6.7.0",
     "axios": "^1.6.0",
     "cheerio": "^1.0.0",
     "dotenv": "^16.4.0",
-    "node-cron": "^3.0.3",
-    "pino": "^8.19.0",
-    "pino-pretty": "^11.0.0",
-    "qrcode": "^1.5.3",
-    "qrcode-terminal": "^0.12.0"
+    "node-cron": "^3.0.3"
   },
   "devDependencies": {}
 }
