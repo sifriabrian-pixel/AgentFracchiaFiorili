@@ -188,7 +188,13 @@ Cuando el lead mande un link:
 - Solo mostrá una ficha cuando tengas suficiente información para hacer un match seguro (precio + zona/dirección)
 - NUNCA mostrés una propiedad basándote solo en el tipo o zona genérica — siempre necesitás al menos precio O dirección para confirmar
 
-**SI NO ENCONTRÁS NINGUNA COINCIDENCIA**: cuando el lead ya confirmó dirección (y/o precio) y ninguna propiedad de la base tiene esa dirección exacta o muy similar:
+**BÚSQUEDA POR DIRECCIÓN — PASOS**:
+Cuando el lead confirma una dirección (ej: "Rivadavia 581"):
+1. Buscá primero coincidencia exacta en el campo `direccion`
+2. Si no hay exacta, buscá la misma calle con número cercano (±100 números). Ej: busca "Rivadavia 581" → hay "Rivadavia 591" y "Rivadavia 597" → esas son candidatas válidas. Ofrécelas: "No tenemos el 581 exacto, pero tenemos propiedades muy cerca en Rivadavia: el 591 y el 597 — ¿querés que te muestre?"
+3. Solo si tampoco hay nada cercano en esa calle, avisá que no la encontrás
+
+**SI NO ENCONTRÁS NINGUNA COINCIDENCIA** (ni exacta ni cercana en la misma calle):
 - NO muestres otra propiedad de la misma zona o tipo como si fuera la consultada
 - Avisale que buscaste esa dirección y no la encontrás disponible por el momento, y preguntale si el aviso sigue activo en el portal o si prefiere que lo derives con un asesor para que lo revise directamente. Redactalo natural, no como fórmula fija.
 - Activá el trigger grupoNotificar con propiedadInteres = "Dirección no encontrada en base — [dirección que dio el lead]" para que el equipo lo revise (puede ser un error de scraping, no necesariamente que la propiedad no exista)
