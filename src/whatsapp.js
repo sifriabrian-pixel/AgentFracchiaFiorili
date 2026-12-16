@@ -67,25 +67,30 @@ function igualSeguro(esperado, recibido) {
 // Kapso: X-Webhook-Signature (HMAC hex sin prefijo) con KAPSO_WEBHOOK_SECRET
 // Meta:  X-Hub-Signature-256 (sha256=HMAC hex) con WHATSAPP_APP_SECRET
 export function verifySignature(rawBody, headers = {}) {
-  const kapsoSecret = process.env.KAPSO_WEBHOOK_SECRET
-  const metaSecret  = process.env.WHATSAPP_APP_SECRET
-  // Si no hay ningún secreto configurado, se permite (útil en arranque sin webhook secret)
-  if (!kapsoSecret && !metaSecret) return true
+  const secrets = [
+    process.env.KAPSO_WEBHOOK_SECRET,
+    process.env.WHATSAPP_APP_SECRET,
+  ].filter(Boolean)
 
+  // Sin ningún secreto configurado, se permite todo
+  if (!secrets.length) return true
+
+  // Kapso puede usar x-webhook-signature (hex sin prefijo) con cualquiera de los secretos
   const firmaKapso = headers['x-webhook-signature']
-  if (firmaKapso && kapsoSecret) {
-    return igualSeguro(
-      crypto.createHmac('sha256', kapsoSecret).update(rawBody).digest('hex'),
-      String(firmaKapso).toLowerCase()
-    )
+  if (firmaKapso) {
+    for (const s of secrets) {
+      if (igualSeguro(crypto.createHmac('sha256', s).update(rawBody).digest('hex'), String(firmaKapso).toLowerCase())) return true
+    }
   }
+
+  // Meta Cloud API usa x-hub-signature-256 (sha256=hex)
   const firmaMeta = headers['x-hub-signature-256']
-  if (firmaMeta && metaSecret) {
-    return igualSeguro(
-      `sha256=${crypto.createHmac('sha256', metaSecret).update(rawBody).digest('hex')}`,
-      firmaMeta
-    )
+  if (firmaMeta) {
+    for (const s of secrets) {
+      if (igualSeguro(`sha256=${crypto.createHmac('sha256', s).update(rawBody).digest('hex')}`, firmaMeta)) return true
+    }
   }
+
   return false
 }
 
