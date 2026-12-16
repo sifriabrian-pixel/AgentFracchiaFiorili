@@ -9,6 +9,7 @@ import { askClaude, reloadProperties, FOLLOWUP_MSGS } from './src/claude.js'
 import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendingFollowup } from './src/memory.js'
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
 import { sendMessage, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
+import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
 
 const PORT           = process.env.PORT || 3000
 const CLIENTE_NOMBRE = 'Fracchia-Fiorioli Propiedades'
@@ -19,6 +20,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms))
 const typingDelay = text => sleep(Math.min(1500 + text.length * 25, 6000))
 
 // ─── PROCESAMIENTO DE MENSAJES ─────────────────────────────────────────────
+
+async function enriquecerConPortal(text) {
+  const urls = extractUrls(text)
+  const portalUrl = urls.find(esPortalUrl)
+  if (!portalUrl) return text
+
+  console.log(`🔍 Scrapeando portal: ${portalUrl}`)
+  const info = await scrapearPropiedad(portalUrl)
+
+  if (!info || info === '[BLOQUEADO]') {
+    return `${text}\n\n[El sistema intentó leer el aviso pero el portal lo bloqueó. Responde indicando que no pudiste verlo y pedí los datos al cliente.]`
+  }
+
+  return `${text}\n\n[Datos extraídos automáticamente del aviso:\n${info}]`
+}
 
 async function handleMessage(from, text, profileName) {
   const history = getHistory(from)
@@ -38,7 +54,8 @@ async function handleMessage(from, text, profileName) {
 
   if (history.length === 0) incrementStat('leadsAtendidos')
 
-  addToHistory(from, 'user', text)
+  const textEnriquecido = await enriquecerConPortal(text)
+  addToHistory(from, 'user', textEnriquecido)
 
   try {
     const { text: reply, triggers } = await askClaude(getHistory(from))
