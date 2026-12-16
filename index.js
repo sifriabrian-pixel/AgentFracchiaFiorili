@@ -8,13 +8,15 @@ import cron from 'node-cron'
 import { askClaude, reloadProperties, FOLLOWUP_MSGS } from './src/claude.js'
 import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendingFollowup } from './src/memory.js'
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
-import { sendMessage, verifySignature, kapsoAMeta } from './src/whatsapp.js'
+import { sendMessage, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
 
 const PORT           = process.env.PORT || 3000
 const CLIENTE_NOMBRE = 'Fracchia-Fiorioli Propiedades'
-const DELAY_MS       = 2000
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+// Simula tiempo de escritura según longitud de respuesta (1.5s–6s)
+const typingDelay = text => sleep(Math.min(1500 + text.length * 25, 6000))
 
 // ─── PROCESAMIENTO DE MENSAJES ─────────────────────────────────────────────
 
@@ -41,6 +43,9 @@ async function handleMessage(from, text, profileName) {
   try {
     const { text: reply, triggers } = await askClaude(getHistory(from))
     addToHistory(from, 'assistant', reply)
+
+    // Pausa proporcional a la longitud de la respuesta (simula escritura)
+    await typingDelay(reply)
 
     if (triggers.fichaEnviada) {
       incrementStat('fichasEnviadas')
@@ -113,8 +118,9 @@ const server = http.createServer((req, res) => {
               if (!text) continue
               const profileName = perfiles[msg.from] || null
               console.log(`📩 ${msg.from} (${profileName || 'sin nombre'}): ${text.slice(0, 80)}`)
+              // Marcar como leído (doble tilde azul)
+              if (msg.id) markRead(msg.id).catch(() => {})
               await handleMessage(msg.from, text, profileName)
-              await sleep(DELAY_MS)
             }
           }
         }

@@ -57,6 +57,16 @@ export async function sendMessage(to, text) {
   return post({ to, type: 'text', text: { body: text } })
 }
 
+export async function markRead(messageId) {
+  return post({ status: 'read', message_id: messageId })
+}
+
+export async function sendTyping(to) {
+  // Indicador de escritura — soportado en Meta Cloud API v19+
+  return post({ to, type: 'text', text: { body: '​' }, typing: true })
+    .catch(() => {}) // silencia si la versión de API no lo soporta
+}
+
 function igualSeguro(esperado, recibido) {
   const a = Buffer.from(esperado)
   const b = Buffer.from(String(recibido))
