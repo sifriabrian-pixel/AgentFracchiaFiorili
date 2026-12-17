@@ -1,10 +1,61 @@
 // memory.js
 // Gestión de historial de conversación y estado de cada lead
+// Persiste en disco para sobrevivir reinicios de Railway
+
+import fs from 'fs'
+import path from 'path'
+
+const DATA_DIR  = process.env.SESSION_PATH || path.join(process.cwd(), 'sessions')
+const MEM_FILE  = path.join(DATA_DIR, 'fracchia-memory.json')
 
 const conversations = new Map() // jid -> [{role, content}]
 const leadStates    = new Map() // jid -> { ...estado }
 
 const MAX_HISTORY = 6 // mensajes máximos por conversación
+
+// ─── PERSISTENCIA ──────────────────────────────────────────────────────────
+
+function ensureDir() {
+  try { fs.mkdirSync(DATA_DIR, { recursive: true }) } catch {}
+}
+
+function loadFromDisk() {
+  try {
+    const raw = fs.readFileSync(MEM_FILE, 'utf8')
+    const data = JSON.parse(raw)
+    for (const [k, v] of Object.entries(data.conversations || {})) conversations.set(k, v)
+    for (const [k, v] of Object.entries(data.leadStates    || {})) leadStates.set(k, v)
+    console.log(`💾 Memoria cargada: ${conversations.size} conversaciones, ${leadStates.size} leads`)
+  } catch {
+    // Primera vez o archivo corrupto — arranca vacío
+  }
+}
+
+let saveTimer = null
+function scheduleSave() {
+  if (saveTimer) return
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    saveToDisk()
+  }, 2000)
+}
+
+function saveToDisk() {
+  ensureDir()
+  const data = {
+    conversations: Object.fromEntries(conversations),
+    leadStates:    Object.fromEntries(leadStates),
+  }
+  try {
+    fs.writeFileSync(MEM_FILE, JSON.stringify(data), 'utf8')
+  } catch (err) {
+    console.warn('⚠️  No se pudo guardar la memoria:', err.message)
+  }
+}
+
+// Cargar al arrancar
+ensureDir()
+loadFromDisk()
 
 // ─── HISTORIAL ─────────────────────────────────────────────────────────────
 
@@ -18,6 +69,7 @@ export function addToHistory(jid, role, content) {
   // Mantener solo los últimos N mensajes para no sobrecargar el contexto
   if (history.length > MAX_HISTORY) history.splice(0, history.length - MAX_HISTORY)
   conversations.set(jid, history)
+  scheduleSave()
 }
 
 // ─── ESTADO DEL LEAD ───────────────────────────────────────────────────────
@@ -61,6 +113,7 @@ export function getLeadState(jid) {
 export function updateLeadState(jid, updates) {
   const current = getLeadState(jid)
   leadStates.set(jid, { ...current, ...updates })
+  scheduleSave()
 }
 
 // ─── SEGUIMIENTOS PENDIENTES ───────────────────────────────────────────────

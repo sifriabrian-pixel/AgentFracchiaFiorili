@@ -4,8 +4,10 @@
 import fs from 'fs'
 import path from 'path'
 
-// Guardado con nombre propio dentro del volumen — separado de los archivos de sesión de WhatsApp
-const STATS_PATH = path.join(process.env.SESSION_PATH || './sessions', 'fracchia-stats.json')
+const DATA_DIR   = process.env.SESSION_PATH || path.join(process.cwd(), 'sessions')
+const STATS_PATH = path.join(DATA_DIR, 'fracchia-stats.json')
+
+try { fs.mkdirSync(DATA_DIR, { recursive: true }) } catch {}
 
 const STAT_KEYS = ['leadsAtendidos', 'fichasEnviadas', 'linksAgenda', 'agendasConfirmadas', 'tasacionesSolicitadas', 'consultasAdmin', 'consultasVenta', 'consultasAlquiler', 'linksAgendaVenta', 'linksAgendaAlquiler', 'agendasVenta', 'agendasAlquiler', 'seguimientosEnviados', 'fueraDeHorario', 'mensajesEnviados', 'mensajesLeidos', 'leadsReactivados']
 

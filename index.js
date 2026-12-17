@@ -13,8 +13,17 @@ import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
 
 const PORT           = process.env.PORT || 3000
 const CLIENTE_NOMBRE = 'Fracchia-Fiorioli Propiedades'
+const DELAY_MS       = 2000
 
 const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+function checkEnv() {
+  const required = ['ANTHROPIC_API_KEY', 'WHATSAPP_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WEBHOOK_VERIFY_TOKEN']
+  const missing = required.filter(k => !process.env[k])
+  if (missing.length) console.warn(`⚠️  Faltan variables de entorno: ${missing.join(', ')}`)
+  if (!process.env.KAPSO_WEBHOOK_SECRET && !process.env.WHATSAPP_APP_SECRET)
+    console.error('❌ Sin KAPSO_WEBHOOK_SECRET ni WHATSAPP_APP_SECRET: el webhook rechazará todos los mensajes')
+}
 
 // Simula tiempo de escritura según longitud de respuesta (1.5s–6s)
 const typingDelay = text => sleep(Math.min(1500 + text.length * 25, 6000))
@@ -148,6 +157,13 @@ const server = http.createServer((req, res) => {
     return
   }
 
+  // Health check para Railway
+  if (req.url === '/health' || req.url === '/') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' })
+    res.end('ok')
+    return
+  }
+
   // Panel de estadísticas
   if (req.url === '/stats') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -203,10 +219,22 @@ function startFollowupScheduler() {
 
 // ─── ARRANQUE ──────────────────────────────────────────────────────────────
 
+checkEnv()
+
 server.listen(PORT, () => {
   console.log(`🚀 Agente ${CLIENTE_NOMBRE} activo en puerto ${PORT}`)
   console.log(`📡 Webhook: POST /webhook`)
   console.log(`📊 Stats:   GET  /stats`)
   startFollowupScheduler()
   console.log(`⏰ Scheduler de seguimientos activo (10am y 6pm)`)
+})
+
+// Railway manda SIGTERM en cada redeploy — cerrar limpio para no perder estado
+process.on('SIGTERM', () => {
+  console.log('⏹️  SIGTERM recibido — cerrando...')
+  server.close(() => {
+    console.log('✅ Servidor cerrado')
+    process.exit(0)
+  })
+  setTimeout(() => process.exit(0), 8000).unref()
 })
