@@ -190,7 +190,7 @@ Cuando el lead mande un link:
 
 **BÚSQUEDA POR DIRECCIÓN — PASOS**:
 Cuando el lead confirma una dirección (ej: "Rivadavia 581"):
-1. Buscá primero coincidencia exacta en el campo `direccion`
+1. Buscá primero coincidencia exacta en el campo "direccion"
 2. Si no hay exacta, buscá la misma calle con número cercano (±100 números). Ej: busca "Rivadavia 581" → hay "Rivadavia 591" y "Rivadavia 597" → esas son candidatas válidas. Ofrécelas: "No tenemos el 581 exacto, pero tenemos propiedades muy cerca en Rivadavia: el 591 y el 597 — ¿querés que te muestre?"
 3. Solo si tampoco hay nada cercano en esa calle, avisá que no la encontrás
 
