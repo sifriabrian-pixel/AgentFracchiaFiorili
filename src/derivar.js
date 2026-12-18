@@ -3,19 +3,21 @@ import crypto from 'crypto'
 import { sendMessage, sendTemplate } from './whatsapp.js'
 import { addNotice, getNotices, removeNotice, bumpNotice, getLeadState } from './memory.js'
 
-const PLANTILLA   = { name: 'derivacion_lead', language: 'es_AR' }
+const PLANTILLA   = { name: 'aviso_lead', language: 'es_AR' }
 const VENTANA_MS  = 23.5 * 3600 * 1000
 const VIGENCIA_MS = 48 * 3600 * 1000
-const CLAVE_EQUIPO = 'equipo'
 
-export const destinatario = () => process.env.DERIVACION_WHATSAPP || '5491124602096'
-export const esDelEquipo  = from => String(from).replace(/\D/g, '').slice(-10) === destinatario().slice(-10)
+// Elías y Ezequiel; se pueden cambiar con DERIVACION_WHATSAPP (números separados por coma)
+const ultimos10 = n => String(n).replace(/\D/g, '').slice(-10)
+export const destinatarios = () => (process.env.DERIVACION_WHATSAPP || '5491124602096,5491156396534').split(',').map(n => n.trim()).filter(Boolean)
+export const esDelEquipo   = from => destinatarios().some(n => ultimos10(n) === ultimos10(from))
+export const claveEquipo   = from => `equipo:${ultimos10(from)}`
 
 // Meta no admite saltos de línea ni más de 4 espacios seguidos dentro de una variable
 const limpiar = (v, max = 300) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max) || '—'
 
 function cuerpo(p) {
-  return `Hola Elías, te escribe el asistente virtual de Fracchia-Fiorioli con un lead para vos: ${p[0]}\nNombre: ${p[1]}\nTeléfono: ${p[2]}\nPropiedad: ${p[3]}\nConsulta: ${p[4]}\nResumen: ${p[5]}\nLink de calendario: ${p[6]}\nPróximo paso: ${p[7]}\nPodés escribirle directo desde su número.`
+  return `Hola, te escribe el asistente virtual de Fracchia-Fiorioli con un lead para vos: ${p[0]}\nNombre: ${p[1]}\nTeléfono: ${p[2]}\nPropiedad: ${p[3]}\nConsulta: ${p[4]}\nResumen: ${p[5]}\nLink de calendario: ${p[6]}\nPróximo paso: ${p[7]}\nPodés escribirle directo desde su número.`
 }
 
 function tipoDeConsulta(t) {
@@ -57,7 +59,7 @@ export function armarParametros({ from, profileName, triggers, resumenFallback }
 }
 
 async function enviar(notice) {
-  const equipo = getLeadState(CLAVE_EQUIPO)
+  const equipo = getLeadState(claveEquipo(notice.to))
   // Si el equipo escribió a la línea hace menos de 24 h, el texto libre no se cobra
   if (equipo.lastMessageAt && Date.now() - equipo.lastMessageAt < VENTANA_MS) {
     await sendMessage(notice.to, cuerpo(notice.params))
@@ -67,13 +69,17 @@ async function enviar(notice) {
 }
 
 export async function derivarLead(datos) {
-  const notice = { id: crypto.randomUUID(), to: destinatario(), params: armarParametros(datos), createdAt: Date.now(), attempts: 0 }
-  try {
-    await enviar(notice)
-    console.log(`📨 Derivación enviada a Elías: ${notice.params[0]} — ${notice.params[1]}`)
-  } catch (err) {
-    console.error(`❌ Derivación no enviada (se reintenta): ${err.message.slice(0, 200)}`)
-    addNotice(notice)
+  const params = armarParametros(datos)
+  // Un aviso por persona: si falla uno no afecta al otro y cada uno se reintenta por separado
+  for (const to of destinatarios()) {
+    const notice = { id: crypto.randomUUID(), to, params, createdAt: Date.now(), attempts: 0 }
+    try {
+      await enviar(notice)
+      console.log(`📨 Derivación enviada a ${to}: ${params[0]} — ${params[1]}`)
+    } catch (err) {
+      console.error(`❌ Derivación a ${to} no enviada (se reintenta): ${err.message.slice(0, 200)}`)
+      addNotice(notice)
+    }
   }
 }
 

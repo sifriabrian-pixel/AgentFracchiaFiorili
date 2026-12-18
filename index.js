@@ -10,7 +10,7 @@ import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendin
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
 import { sendMessage, sendTemplate, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
 import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
-import { derivarLead, reintentarAvisos, esDelEquipo } from './src/derivar.js'
+import { derivarLead, reintentarAvisos, esDelEquipo, claveEquipo } from './src/derivar.js'
 
 const PORT           = process.env.PORT || 3000
 const CLIENTE_NOMBRE = 'Fracchia-Fiorioli Propiedades'
@@ -150,8 +150,8 @@ const server = http.createServer((req, res) => {
               if (!text) continue
               const profileName = perfiles[msg.from] || null
               if (esDelEquipo(msg.from)) {
-                // Elías responde a los avisos: no es un lead. Abre la ventana de 24 h para avisarle sin plantilla.
-                updateLeadState('equipo', { lastMessageAt: Date.now() })
+                // El equipo responde a los avisos: no es un lead. Abre la ventana de 24 h para avisarle sin plantilla.
+                updateLeadState(claveEquipo(msg.from), { lastMessageAt: Date.now() })
                 console.log(`👥 Mensaje del equipo ignorado (${msg.from})`)
                 continue
               }
