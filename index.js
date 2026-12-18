@@ -10,6 +10,7 @@ import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendin
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
 import { sendMessage, sendTemplate, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
 import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
+import { derivarLead, reintentarAvisos, esDelEquipo } from './src/derivar.js'
 
 const PORT           = process.env.PORT || 3000
 const CLIENTE_NOMBRE = 'Fracchia-Fiorioli Propiedades'
@@ -81,12 +82,18 @@ async function handleMessage(from, text, profileName) {
       incrementStat('agendasConfirmadas')
       updateLeadState(from, { agendoConfirmado: true })
     }
-    if (triggers.propiedadInteres && !state.grupoNotificado) {
-      updateLeadState(from, { grupoNotificado: true, propiedadInteres: triggers.propiedadInteres })
-    }
 
     await sendMessage(from, reply)
     incrementStat('mensajesEnviados')
+
+    // Aviso al equipo con la ficha del lead (una vez por consulta distinta)
+    if (triggers.grupoNotificar) {
+      const clave = `${triggers.operacion || ''}|${triggers.propiedadInteres || ''}`
+      if (getLeadState(from).notificadoClave !== clave) {
+        updateLeadState(from, { grupoNotificado: true, notificadoClave: clave, propiedadInteres: triggers.propiedadInteres })
+        await derivarLead({ from, profileName, triggers, resumenFallback: text.slice(0, 200) })
+      }
+    }
   } catch (err) {
     console.error('❌ Error procesando mensaje:', err.message)
   }
@@ -142,6 +149,12 @@ const server = http.createServer((req, res) => {
                 : null
               if (!text) continue
               const profileName = perfiles[msg.from] || null
+              if (esDelEquipo(msg.from)) {
+                // Elías responde a los avisos: no es un lead. Abre la ventana de 24 h para avisarle sin plantilla.
+                updateLeadState('equipo', { lastMessageAt: Date.now() })
+                console.log(`👥 Mensaje del equipo ignorado (${msg.from})`)
+                continue
+              }
               console.log(`📩 ${msg.from} (${profileName || 'sin nombre'}): ${text.slice(0, 80)}`)
               // Marcar como leído (doble tilde azul)
               if (msg.id) markRead(msg.id).catch(() => {})
@@ -228,6 +241,10 @@ async function correrSeguimientos() {
 }
 
 // Cada hora en punto, solo dentro del horario hábil (9 a 19, lun a sáb)
+function startAvisosRetry() {
+  setInterval(() => reintentarAvisos().catch(err => console.error('❌ Error reintentando avisos:', err.message)), 5 * 60 * 1000).unref()
+}
+
 function startFollowupScheduler() {
   cron.schedule('0 9-18 * * 1-6', () => {
     correrSeguimientos().catch(err => console.error('❌ Error en scheduler:', err.message))
@@ -243,6 +260,7 @@ server.listen(PORT, () => {
   console.log(`📡 Webhook: POST /webhook`)
   console.log(`📊 Stats:   GET  /stats`)
   startFollowupScheduler()
+  startAvisosRetry()
   console.log(`⏰ Scheduler de seguimientos activo (6 y 24 h hábiles, revisa cada hora)`)
 })
 

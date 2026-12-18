@@ -11,6 +11,7 @@ const MEM_FILE  = path.join(DATA_DIR, 'fracchia-memory.json')
 
 const conversations = new Map() // jid -> [{role, content}]
 const leadStates    = new Map() // jid -> { ...estado }
+let   notices       = []        // avisos al equipo pendientes de envío
 
 const MAX_HISTORY = 6 // mensajes máximos por conversación
 
@@ -26,6 +27,7 @@ function loadFromDisk() {
     const data = JSON.parse(raw)
     for (const [k, v] of Object.entries(data.conversations || {})) conversations.set(k, v)
     for (const [k, v] of Object.entries(data.leadStates    || {})) leadStates.set(k, v)
+    notices = data.notices || []
     console.log(`💾 Memoria cargada: ${conversations.size} conversaciones, ${leadStates.size} leads`)
   } catch {
     // Primera vez o archivo corrupto — arranca vacío
@@ -46,6 +48,7 @@ function saveToDisk() {
   const data = {
     conversations: Object.fromEntries(conversations),
     leadStates:    Object.fromEntries(leadStates),
+    notices,
   }
   try {
     fs.writeFileSync(MEM_FILE, JSON.stringify(data), 'utf8')
@@ -113,6 +116,28 @@ export function getLeadState(jid) {
 export function updateLeadState(jid, updates) {
   const current = getLeadState(jid)
   leadStates.set(jid, { ...current, ...updates })
+  scheduleSave()
+}
+
+// ─── AVISOS AL EQUIPO ──────────────────────────────────────────────────────
+
+export function addNotice(notice) {
+  notices.push(notice)
+  scheduleSave()
+}
+
+export function getNotices() {
+  return notices
+}
+
+export function removeNotice(id) {
+  notices = notices.filter(n => n.id !== id)
+  scheduleSave()
+}
+
+export function bumpNotice(id) {
+  const n = notices.find(x => x.id === id)
+  if (n) n.attempts = (n.attempts || 0) + 1
   scheduleSave()
 }
 

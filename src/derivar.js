@@ -1,0 +1,94 @@
+// src/derivar.js — Aviso de leads al equipo (Elías) con ficha y contexto
+import crypto from 'crypto'
+import { sendMessage, sendTemplate } from './whatsapp.js'
+import { addNotice, getNotices, removeNotice, bumpNotice, getLeadState } from './memory.js'
+
+const PLANTILLA   = { name: 'derivacion_lead', language: 'es_AR' }
+const VENTANA_MS  = 23.5 * 3600 * 1000
+const VIGENCIA_MS = 48 * 3600 * 1000
+const CLAVE_EQUIPO = 'equipo'
+
+export const destinatario = () => process.env.DERIVACION_WHATSAPP || '5491124602096'
+export const esDelEquipo  = from => String(from).replace(/\D/g, '').slice(-10) === destinatario().slice(-10)
+
+// Meta no admite saltos de línea ni más de 4 espacios seguidos dentro de una variable
+const limpiar = (v, max = 300) => String(v ?? '').replace(/[\r\n\t]+/g, ' ').replace(/ {2,}/g, ' ').trim().slice(0, max) || '—'
+
+function cuerpo(p) {
+  return `Hola Elías, te escribe el asistente virtual de Fracchia-Fiorioli con un lead para vos: ${p[0]}\nNombre: ${p[1]}\nTeléfono: ${p[2]}\nPropiedad: ${p[3]}\nConsulta: ${p[4]}\nResumen: ${p[5]}\nLink de calendario: ${p[6]}\nPróximo paso: ${p[7]}\nPodés escribirle directo desde su número.`
+}
+
+function tipoDeConsulta(t) {
+  if (/^direcci[oó]n no encontrada/i.test(t.propiedadInteres || '')) return { etiqueta: 'Revisar dirección', agenda: false, paso: 'Revisar si la propiedad sigue disponible y escribirle' }
+  switch (t.operacion) {
+    case 'Alquiler':       return { etiqueta: 'Alquiler',            agenda: true,  paso: 'Escribirle para coordinar la visita' }
+    case 'Venta':          return { etiqueta: 'Venta',               agenda: true,  paso: 'Escribirle para coordinar la visita' }
+    case 'Tasación':       return { etiqueta: 'Tasación',            agenda: false, paso: 'Contactar al propietario para coordinar la tasación' }
+    case 'AlquilerActivo': return { etiqueta: 'Reclamo de inquilino', agenda: false, paso: 'Contactar al inquilino y resolver el reclamo' }
+    default:               return { etiqueta: 'Consulta',            agenda: true,  paso: 'Escribirle para avanzar con la consulta' }
+  }
+}
+
+function estadoAgenda(tipo, state) {
+  if (!tipo.agenda) return 'No corresponde'
+  if (state.agendoConfirmado) return 'Enviado, el lead confirmó que agendó'
+  if (state.linkEnviado) return 'Enviado, todavía no confirmó la fecha'
+  return 'Todavía no se le mandó'
+}
+
+export function armarParametros({ from, profileName, triggers, resumenFallback }) {
+  const state = getLeadState(from)
+  const tipo  = tipoDeConsulta(triggers)
+  const titulo = tipo.etiqueta === 'Reclamo de inquilino'
+    ? 'AVISO · RECLAMO DE INQUILINO'
+    : `NUEVO LEAD · ${tipo.etiqueta.toUpperCase()}`
+  return [
+    titulo,
+    triggers.nombre || profileName || 'No informado',
+    `+${String(from).replace(/\D/g, '')}`,
+    triggers.propiedadInteres || 'Sin propiedad puntual',
+    tipo.etiqueta,
+    triggers.resumen || resumenFallback || 'Sin resumen',
+    estadoAgenda(tipo, { ...state, linkEnviado: state.linkEnviado || triggers.linkEnviado, agendoConfirmado: state.agendoConfirmado || triggers.agendoConfirmado }),
+    triggers.proximoPaso || tipo.paso,
+  ].map(v => limpiar(v))
+}
+
+async function enviar(notice) {
+  const equipo = getLeadState(CLAVE_EQUIPO)
+  // Si el equipo escribió a la línea hace menos de 24 h, el texto libre no se cobra
+  if (equipo.lastMessageAt && Date.now() - equipo.lastMessageAt < VENTANA_MS) {
+    await sendMessage(notice.to, cuerpo(notice.params))
+  } else {
+    await sendTemplate(notice.to, PLANTILLA.name, PLANTILLA.language, notice.params)
+  }
+}
+
+export async function derivarLead(datos) {
+  const notice = { id: crypto.randomUUID(), to: destinatario(), params: armarParametros(datos), createdAt: Date.now(), attempts: 0 }
+  try {
+    await enviar(notice)
+    console.log(`📨 Derivación enviada a Elías: ${notice.params[0]} — ${notice.params[1]}`)
+  } catch (err) {
+    console.error(`❌ Derivación no enviada (se reintenta): ${err.message.slice(0, 200)}`)
+    addNotice(notice)
+  }
+}
+
+// Reintenta los avisos que no salieron (p. ej. plantilla todavía sin aprobar)
+export async function reintentarAvisos() {
+  for (const notice of [...getNotices()]) {
+    if (Date.now() - notice.createdAt > VIGENCIA_MS) {
+      console.error(`❌ Derivación descartada tras 48 h sin poder enviarse: ${notice.params[0]} — ${notice.params[1]} ${notice.params[2]}`)
+      removeNotice(notice.id)
+      continue
+    }
+    try {
+      await enviar(notice)
+      removeNotice(notice.id)
+      console.log(`📨 Derivación pendiente enviada: ${notice.params[1]}`)
+    } catch (err) {
+      bumpNotice(notice.id)
+    }
+  }
+}

@@ -57,8 +57,10 @@ export async function sendMessage(to, text) {
   return post({ to, type: 'text', text: { body: text } })
 }
 
-export async function sendTemplate(to, name, language = 'es_AR') {
-  return post({ to, type: 'template', template: { name, language: { code: language } } })
+export async function sendTemplate(to, name, language = 'es_AR', params = []) {
+  const template = { name, language: { code: language } }
+  if (params.length) template.components = [{ type: 'body', parameters: params.map(text => ({ type: 'text', text })) }]
+  return post({ to, type: 'template', template })
 }
 
 export async function markRead(messageId) {
