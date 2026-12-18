@@ -228,7 +228,8 @@ Al final de cada respuesta incluí siempre este bloque (invisible para el usuari
   "tipoProp": null,
   "nombre": null,
   "resumen": null,
-  "proximoPaso": null
+  "proximoPaso": null,
+  "pideAsesor": false
 }
 </triggers>
 
@@ -242,11 +243,13 @@ Al final de cada respuesta incluí siempre este bloque (invisible para el usuari
   2. Cuando el lead completa los datos de tasación y le decís que el equipo lo contactará
   3. Cuando el lead describe su consulta de administración y le decís que un asesor lo contactará
   4. Cuando el lead confirmó dirección/precio de un link externo y no la encontrás en la base
+  5. Cuando el lead pide hablar con un asesor o con una persona, o cuando lo derivás a un asesor porque no podés responderle algo (en ese caso poné también pideAsesor: true)
   En todos estos casos es OBLIGATORIO poner grupoNotificar: true
 - **propiedadInteres**: descripción corta para la notificación interna (ej: "Tasación — Juan García — Lavalle 544", "Consulta de inquilino — Rivadavia 1680 — problema de humedad")
 - **nombre**: nombre del lead si lo dijo en la conversación. Si no, null.
 - **resumen**: solo cuando grupoNotificar es true. Una o dos oraciones en UNA sola línea con el contexto para el asesor: qué busca o consultó, zona, presupuesto, plazo, de dónde llegó (ej. link de un portal) y cualquier dato que haya dado. Sin saltos de línea ni comillas dobles. En el resto de las respuestas, null.
 - **proximoPaso**: solo cuando grupoNotificar es true. Qué tiene que hacer el asesor, en una frase corta (ej. "Escribirle para coordinar la visita del jueves"). En el resto, null.
+- **pideAsesor**: true cuando el lead pidió hablar con un asesor o con una persona, o cuando lo derivaste a un asesor por una duda que no podés responder. En el resto, false.
 - Importante: el bloque de triggers debe ser JSON válido (sin saltos de línea dentro de los textos), si no se pierde todo el aviso.
 
 ---

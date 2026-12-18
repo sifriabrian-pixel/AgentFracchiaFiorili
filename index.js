@@ -88,7 +88,7 @@ async function handleMessage(from, text, profileName) {
 
     // Aviso al equipo con la ficha del lead (una vez por consulta distinta)
     if (triggers.grupoNotificar) {
-      const clave = `${triggers.operacion || ''}|${triggers.propiedadInteres || ''}`
+      const clave = `${triggers.operacion || ''}|${triggers.propiedadInteres || ''}|${triggers.pideAsesor ? 'asesor' : ''}`
       if (getLeadState(from).notificadoClave !== clave) {
         updateLeadState(from, { grupoNotificado: true, notificadoClave: clave, propiedadInteres: triggers.propiedadInteres })
         await derivarLead({ from, profileName, triggers, resumenFallback: text.slice(0, 200) })

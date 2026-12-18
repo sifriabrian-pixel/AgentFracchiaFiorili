@@ -103,12 +103,14 @@ Siempre cerrá con el bloque de triggers:
   "tipoProp": "${prop.tipo || ''}",
   "nombre": null,
   "resumen": null,
-  "proximoPaso": null
+  "proximoPaso": null,
+  "pideAsesor": false
 }
 </triggers>
 
 Reglas del bloque de triggers:
-- grupoNotificar: poné true cuando enviás el link de Calendly o cuando el lead pide hablar con un asesor.
+- grupoNotificar: poné true cuando enviás el link de Calendly, cuando el lead pide hablar con un asesor o con una persona, o cuando lo derivás a un asesor porque no podés responderle algo.
+- pideAsesor: true en los casos de pedido o derivación a un asesor (además de grupoNotificar true). En el resto, false.
 - nombre: el nombre del lead si lo dijo, si no null.
 - resumen: solo cuando grupoNotificar es true. Una o dos oraciones en UNA sola línea con el contexto para el asesor (qué busca, presupuesto, plazo, de dónde llegó, datos que dio). Sin saltos de línea ni comillas dobles. En el resto de las respuestas, null.
 - proximoPaso: solo cuando grupoNotificar es true. Qué tiene que hacer el asesor, en una frase corta. En el resto, null.

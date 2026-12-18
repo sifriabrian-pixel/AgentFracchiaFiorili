@@ -39,9 +39,11 @@ function estadoAgenda(tipo, state) {
 export function armarParametros({ from, profileName, triggers, resumenFallback }) {
   const state = getLeadState(from)
   const tipo  = tipoDeConsulta(triggers)
-  const titulo = tipo.etiqueta === 'Reclamo de inquilino'
-    ? 'AVISO · RECLAMO DE INQUILINO'
-    : `NUEVO LEAD · ${tipo.etiqueta.toUpperCase()}`
+  const titulo = triggers.pideAsesor
+    ? `NUEVO LEAD · PIDE ASESOR · ${tipo.etiqueta.toUpperCase()}`
+    : tipo.etiqueta === 'Reclamo de inquilino'
+      ? 'AVISO · RECLAMO DE INQUILINO'
+      : `NUEVO LEAD · ${tipo.etiqueta.toUpperCase()}`
   return [
     titulo,
     triggers.nombre || profileName || 'No informado',
@@ -50,7 +52,7 @@ export function armarParametros({ from, profileName, triggers, resumenFallback }
     tipo.etiqueta,
     triggers.resumen || resumenFallback || 'Sin resumen',
     estadoAgenda(tipo, { ...state, linkEnviado: state.linkEnviado || triggers.linkEnviado, agendoConfirmado: state.agendoConfirmado || triggers.agendoConfirmado }),
-    triggers.proximoPaso || tipo.paso,
+    triggers.proximoPaso || (triggers.pideAsesor ? 'Escribirle ya: pidió hablar con un asesor' : tipo.paso),
   ].map(v => limpiar(v))
 }
 
