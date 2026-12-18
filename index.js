@@ -5,10 +5,10 @@ import 'dotenv/config'
 import http from 'http'
 import cron from 'node-cron'
 
-import { askClaude, reloadProperties, FOLLOWUP_MSGS } from './src/claude.js'
+import { askClaude, reloadProperties, FOLLOWUP_MSGS, FOLLOWUP_TEMPLATES } from './src/claude.js'
 import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendingFollowup } from './src/memory.js'
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
-import { sendMessage, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
+import { sendMessage, sendTemplate, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
 import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
 
 const PORT           = process.env.PORT || 3000
@@ -49,7 +49,9 @@ async function handleMessage(from, text, profileName) {
   const history = getHistory(from)
   const state   = getLeadState(from)
 
-  updateLeadState(from, { lastMessageAt: Date.now() })
+  // Si el lead responde después de un seguimiento, cuenta como reactivado y el ciclo arranca de nuevo
+  if (state.followup6Sent || state.followup24Sent) incrementStat('leadsReactivados')
+  updateLeadState(from, { lastMessageAt: Date.now(), followup6Sent: false, followup24Sent: false })
 
   // El agente atiende 24/7; solo se cuenta cuántos leads llegan fuera de horario
   if (history.length === 0) {
@@ -134,7 +136,10 @@ const server = http.createServer((req, res) => {
             const perfiles = Object.fromEntries((value.contacts || []).map(c => [c.wa_id, c.profile?.name || null]))
             for (const msg of value.messages || []) {
               if (!msg.from) continue
-              const text = msg.type === 'text' ? msg.text?.body : null
+              const text = msg.type === 'text' ? msg.text?.body
+                : msg.type === 'button' ? msg.button?.text
+                : msg.type === 'interactive' ? (msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title)
+                : null
               if (!text) continue
               const profileName = perfiles[msg.from] || null
               console.log(`📩 ${msg.from} (${profileName || 'sin nombre'}): ${text.slice(0, 80)}`)
@@ -191,24 +196,42 @@ const server = http.createServer((req, res) => {
 
 // ─── SCHEDULER DE SEGUIMIENTOS ─────────────────────────────────────────────
 
-function startFollowupScheduler() {
-  cron.schedule('0 10,18 * * *', async () => {
-    console.log('⏰ Revisando seguimientos pendientes...')
-    const pending = getLeadsPendingFollowup()
-    if (!pending.length) return
-    console.log(`📤 Enviando ${pending.length} seguimientos`)
-    for (const { userId, type } of pending) {
-      const msg = type === '24h' ? FOLLOWUP_MSGS[0] : FOLLOWUP_MSGS[1]
-      try {
-        await sendMessage(userId, msg)
-        await sleep(DELAY_MS)
-        updateLeadState(userId, type === '24h' ? { followup24Sent: true } : { followup48Sent: true })
-        incrementStat('seguimientosEnviados')
-      } catch (err) {
-        console.error(`❌ Error en seguimiento ${type} para ${userId}:`, err.message)
-      }
+const VENTANA_24H_MS = 23.5 * 3600 * 1000
+
+async function enviarSeguimiento({ userId, type, lastMessageAt }) {
+  const plantilla = FOLLOWUP_TEMPLATES[type]
+  // Con la ventana de 24 h abierta sale texto libre (gratis); si no, plantilla aprobada
+  if (Date.now() - lastMessageAt < VENTANA_24H_MS) {
+    await sendMessage(userId, FOLLOWUP_MSGS[type])
+    addToHistory(userId, 'assistant', FOLLOWUP_MSGS[type])
+  } else {
+    await sendTemplate(userId, plantilla.name, plantilla.language)
+    addToHistory(userId, 'assistant', plantilla.text)
+  }
+}
+
+async function correrSeguimientos() {
+  if (esFueraDeHorario()) return
+  const pending = getLeadsPendingFollowup()
+  if (!pending.length) return
+  console.log(`📤 Enviando ${pending.length} seguimientos`)
+  for (const item of pending) {
+    try {
+      await enviarSeguimiento(item)
+      updateLeadState(item.userId, item.type === '6h' ? { followup6Sent: true } : { followup6Sent: true, followup24Sent: true })
+      incrementStat('seguimientosEnviados')
+      await sleep(DELAY_MS)
+    } catch (err) {
+      console.error(`❌ Error en seguimiento ${item.type} para ${item.userId}:`, err.message)
     }
-  })
+  }
+}
+
+// Cada hora en punto, solo dentro del horario hábil (9 a 19, lun a sáb)
+function startFollowupScheduler() {
+  cron.schedule('0 9-18 * * 1-6', () => {
+    correrSeguimientos().catch(err => console.error('❌ Error en scheduler:', err.message))
+  }, { timezone: 'America/Argentina/Buenos_Aires' })
 }
 
 // ─── ARRANQUE ──────────────────────────────────────────────────────────────
@@ -220,7 +243,7 @@ server.listen(PORT, () => {
   console.log(`📡 Webhook: POST /webhook`)
   console.log(`📊 Stats:   GET  /stats`)
   startFollowupScheduler()
-  console.log(`⏰ Scheduler de seguimientos activo (10am y 6pm)`)
+  console.log(`⏰ Scheduler de seguimientos activo (6 y 24 h hábiles, revisa cada hora)`)
 })
 
 // Railway manda SIGTERM en cada redeploy — cerrar limpio para no perder estado

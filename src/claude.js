@@ -4,10 +4,10 @@
 import Anthropic from '@anthropic-ai/sdk'
 import fs from 'fs'
 import path from 'path'
-import { buildSystemPrompt, FOLLOWUP_MSGS } from '../prompts/fracchia.js'
+import { buildSystemPrompt, FOLLOWUP_MSGS, FOLLOWUP_TEMPLATES } from '../prompts/fracchia.js'
 import { buildSinglePropertyPrompt } from '../prompts/single.js'
 
-export { FOLLOWUP_MSGS }
+export { FOLLOWUP_MSGS, FOLLOWUP_TEMPLATES }
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 

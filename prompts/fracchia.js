@@ -269,9 +269,17 @@ ${propsText}`
 // fuera de una conversación activa (no hay contexto del lead para variar).
 // Igual se reformularon para sonar menos a recordatorio automático.
 
+// Texto libre: solo sirve con la ventana de 24 h abierta
 export const FOLLOWUP_MSGS = {
-  '24h': `¡Hola! 👋 Te escribo porque hace un rato te pasé info de una propiedad que estabas mirando. ¿Pudiste verla con calma? Si tenés dudas o querés coordinar una visita, seguimos por acá 🏠`,
-  '48h': `¡Hola de nuevo! 😊 Che, ¿llegaste a agendar la visita? Si te trabó algo del link o preferís que te muestre otras opciones, decime y lo resolvemos ahora mismo 🤝`
+  '6h':  `¡Hola! 👋 Te escribo porque hace un rato te pasé info de una propiedad que estabas mirando. ¿Pudiste verla con calma? Si tenés dudas o querés coordinar una visita, seguimos por acá 🏠`,
+  '24h': `¡Hola de nuevo! 😊 Che, ¿llegaste a agendar la visita? Si te trabó algo del link o preferís que te muestre otras opciones, decime y lo resolvemos ahora mismo 🤝`
+}
+
+// Plantillas aprobadas en Meta: obligatorias con la ventana de 24 h cerrada.
+// El texto debe coincidir con el cargado en Kapso (se guarda en el historial para dar contexto).
+export const FOLLOWUP_TEMPLATES = {
+  '6h':  { name: 'seguimiento_6h',  language: 'es_AR', text: 'Hola, te escribe el asistente virtual de Fracchia-Fiorioli Propiedades. Hace un rato te compartí información de una propiedad. ¿Pudiste verla con calma? Si tenés dudas o querés coordinar una visita, respondé este mensaje y seguimos por acá.' },
+  '24h': { name: 'seguimiento_24h', language: 'es_AR', text: 'Hola de nuevo, te escribe el asistente virtual de Fracchia-Fiorioli Propiedades. ¿Llegaste a coordinar la visita? Si algo te trabó o preferís que te muestre otras opciones, respondé este mensaje y lo resolvemos.' },
 }
 
 // ─── FORMATEO DE PROPIEDADES ───────────────────────────────────────────────

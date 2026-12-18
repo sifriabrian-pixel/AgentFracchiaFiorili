@@ -4,6 +4,7 @@
 
 import fs from 'fs'
 import path from 'path'
+import { horasHabilesEntre } from './stats.js'
 
 const DATA_DIR  = process.env.SESSION_PATH || path.join(process.cwd(), 'sessions')
 const MEM_FILE  = path.join(DATA_DIR, 'fracchia-memory.json')
@@ -85,9 +86,8 @@ const DEFAULT_STATE = {
   agendoConfirmado:   false,   // Confirmó que agendó
 
   // Seguimientos
-  followupScheduled:  false,
-  followup24Sent:     false,
-  followup48Sent:     false,
+  followup6Sent:      false,   // Seguimiento a las 6 h hábiles
+  followup24Sent:     false,   // Seguimiento a las 24 h hábiles
 
   // Notificación interna
   grupoNotificado:    false,
@@ -118,36 +118,24 @@ export function updateLeadState(jid, updates) {
 
 // ─── SEGUIMIENTOS PENDIENTES ───────────────────────────────────────────────
 
+// Seguimiento 1 a las 6 h hábiles y seguimiento 2 a las 24 h hábiles, contadas desde el último
+// mensaje del lead. Solo para leads que recibieron ficha o link y no confirmaron la agenda.
+// Cuando el lead vuelve a escribir, index.js reinicia los flags.
 export function getLeadsPendingFollowup() {
   const now = Date.now()
   const pending = []
 
   for (const [userId, state] of leadStates.entries()) {
-    // Solo leads que recibieron ficha o link pero no confirmaron agenda
     if (!state.fichaEnviada && !state.linkEnviado) continue
     if (state.agendoConfirmado) continue
     if (!state.lastMessageAt) continue
 
-    const horasSinRespuesta = (now - state.lastMessageAt) / (1000 * 60 * 60)
+    const horas = horasHabilesEntre(state.lastMessageAt, now)
 
-    // Seguimiento 24h: para quienes recibieron la ficha y no respondieron
-    if (
-      state.fichaEnviada &&
-      !state.linkEnviado &&
-      !state.followup24Sent &&
-      horasSinRespuesta >= 24
-    ) {
-      pending.push({ userId, type: '24h' })
-    }
-
-    // Seguimiento 48h: para quienes recibieron el link y no confirmaron
-    if (
-      state.linkEnviado &&
-      !state.agendoConfirmado &&
-      !state.followup48Sent &&
-      horasSinRespuesta >= 48
-    ) {
-      pending.push({ userId, type: '48h' })
+    if (horas >= 24 && !state.followup24Sent) {
+      pending.push({ userId, type: '24h', lastMessageAt: state.lastMessageAt })
+    } else if (horas >= 6 && horas < 24 && !state.followup6Sent) {
+      pending.push({ userId, type: '6h', lastMessageAt: state.lastMessageAt })
     }
   }
 

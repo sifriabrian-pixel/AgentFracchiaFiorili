@@ -52,6 +52,26 @@ export function esFueraDeHorario(ts = Date.now()) {
   return mins < 9 * 60 || mins >= 19 * 60
 }
 
+// Horas hábiles transcurridas entre dos instantes (misma grilla: Lun-Vie 9-19, Sáb 9-13, Argentina UTC-3 sin DST)
+const AR_OFFSET = -3 * 3600 * 1000
+const VENTANAS  = { 1: [9, 19], 2: [9, 19], 3: [9, 19], 4: [9, 19], 5: [9, 19], 6: [9, 13] }
+
+export function horasHabilesEntre(desde, hasta = Date.now()) {
+  if (hasta <= desde) return 0
+  let total = 0
+  const d0 = Math.floor((desde + AR_OFFSET) / 86400000)
+  const d1 = Math.floor((hasta + AR_OFFSET) / 86400000)
+  for (let d = d0; d <= d1; d++) {
+    const v = VENTANAS[new Date(d * 86400000).getUTCDay()]
+    if (!v) continue
+    const medianoche = d * 86400000 - AR_OFFSET
+    const a = Math.max(medianoche + v[0] * 3600000, desde)
+    const b = Math.min(medianoche + v[1] * 3600000, hasta)
+    if (b > a) total += b - a
+  }
+  return total / 3600000
+}
+
 function loadStats() {
   try {
     const raw = fs.readFileSync(STATS_PATH, 'utf8')
