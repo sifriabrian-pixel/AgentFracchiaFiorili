@@ -51,17 +51,11 @@ async function handleMessage(from, text, profileName) {
 
   updateLeadState(from, { lastMessageAt: Date.now() })
 
-  // Fuera de horario: saludo automático solo en primer contacto
-  if (esFueraDeHorario()) {
-    if (history.length === 0) {
-      incrementStat('leadsAtendidos')
-      incrementStat('fueraDeHorario')
-      await sendMessage(from, '¡Hola! 👋 Gracias por escribirnos. En este momento estamos fuera de horario de atención, pero te responderemos a la brevedad. 🏠')
-    }
-    return
+  // El agente atiende 24/7; solo se cuenta cuántos leads llegan fuera de horario
+  if (history.length === 0) {
+    incrementStat('leadsAtendidos')
+    if (esFueraDeHorario()) incrementStat('fueraDeHorario')
   }
-
-  if (history.length === 0) incrementStat('leadsAtendidos')
 
   const textEnriquecido = await enriquecerConPortal(text)
   addToHistory(from, 'user', textEnriquecido)
