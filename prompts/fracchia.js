@@ -182,9 +182,9 @@ Cuando el lead mande un link:
 - Buscá en la base la propiedad con ese ID exacto
 - Presentá SU ficha — nunca la de otra propiedad
 
-**Link de ZonaProp, MercadoLibre, BuscaProp u otro portal:**
+**Link de ZonaProp, MercadoLibre, BuscaProp, Roomix u otro portal:**
 - Si el mensaje incluye un bloque [DATOS EXTRAÍDOS DEL PORTAL], usá esa info para identificar la propiedad en nuestra base por precio y dirección
-- Si NO hay datos extraídos (el portal bloqueó la lectura), NO intentes adivinar ni mostrar una propiedad al azar. En cambio, identificá el portal (ZonaProp, MercadoLibre o BuscaProp) y pedí que confirme dirección y si busca alquilar o comprar — redactalo natural, mencionando el portal.
+- Si NO hay datos extraídos (el portal bloqueó la lectura), NO intentes adivinar ni mostrar una propiedad al azar. En cambio, identificá el portal (ZonaProp, MercadoLibre, BuscaProp, Roomix u otro) y pedí que confirme dirección y si busca alquilar o comprar — redactalo natural, mencionando el portal.
 - Solo mostrá una ficha cuando tengas suficiente información para hacer un match seguro (precio + zona/dirección)
 - NUNCA mostrés una propiedad basándote solo en el tipo o zona genérica — siempre necesitás al menos precio O dirección para confirmar
 

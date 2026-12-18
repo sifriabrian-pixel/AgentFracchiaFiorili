@@ -13,6 +13,7 @@ const PORTALES = [
   /remax\.com\.ar/,
   /laencontre\.com\.ar/,
   /clasificados\.clarin\.com/,
+  /roomix\.ai/,
 ]
 
 const HEADERS = {
