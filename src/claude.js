@@ -95,13 +95,15 @@ function parseTriggers(text) {
     const match = text.match(/<triggers>([\s\S]*?)<\/triggers>/)
     if (!match) return defaults
     return { ...defaults, ...JSON.parse(match[1]) }
-  } catch {
+  } catch (err) {
+    console.warn('⚠️  Bloque de triggers ilegible:', err.message)
     return defaults
   }
 }
 
-function cleanText(text) {
-  return text.replace(/<triggers>[\s\S]*?<\/triggers>/g, '').trim()
+// El bloque interno nunca puede llegar al cliente, tampoco si la respuesta vino cortada y no se cerró
+export function cleanText(text) {
+  return text.replace(/<triggers\b[\s\S]*?(<\/triggers>|$)/g, '').replace(/<\/?tri?g?g?e?r?s?$/, '').trim()
 }
 
 function getEnvVars() {
@@ -145,7 +147,8 @@ export async function askClaude(history) {
     try {
       response = await client.messages.create({
         model:      'claude-sonnet-5-5',
-        max_tokens: 1024,
+        // Incluye el razonamiento del modelo además de la respuesta: con 1024 se cortaba
+        max_tokens: 4000,
         // Prompt caching — el system prompt se cachea y se cobra 90% menos en llamadas repetidas
         system: [
           {
@@ -169,9 +172,10 @@ export async function askClaude(history) {
   }
 
   const textBlock = response.content.find(b => b.type === 'text')
-  const rawText = textBlock?.text || 'Disculpá, tuve un problema técnico. Intentá de nuevo 🙏'
+  const rawText = textBlock?.text || ''
+  if (response.stop_reason === 'max_tokens') console.warn('⚠️  Respuesta cortada por max_tokens')
   const triggers = parseTriggers(rawText)
-  const text     = cleanText(rawText)
+  const text     = cleanText(rawText) || 'Disculpá, tuve un problema técnico. Intentá de nuevo 🙏'
 
   // Log de uso de cache
   const usage = response.usage
