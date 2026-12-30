@@ -6,9 +6,15 @@ import fs from 'fs'
 const BASE_URL = 'https://www.fracchiapropiedades.com.ar'
 const sleep = (ms) => new Promise(r => setTimeout(r, ms))
 
+// La web bloquea por un rato si recibe muchos pedidos seguidos: ahí se corta, sin insistir
+class Bloqueo extends Error {
+  constructor(status) { super(`La web bloqueó el acceso (HTTP ${status}). Probar de nuevo en una hora.`) }
+}
+
 async function fetchIdsFromSection(page, url) {
   console.log(`\n📋 Cargando: ${url}`)
-  await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 })
+  const res = await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 })
+  if (res && [403, 429].includes(res.status())) throw new Bloqueo(res.status())
   await sleep(2000)
 
   const ids = new Set()
@@ -46,7 +52,8 @@ async function fetchIdsFromSection(page, url) {
 async function fetchProperty(page, id) {
   try {
     const url = `${BASE_URL}/propiedad/${id}`
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 })
+    const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 20000 })
+    if (res && [403, 429].includes(res.status())) throw new Bloqueo(res.status())
     await sleep(800)
 
     const data = await page.evaluate(() => {
@@ -163,7 +170,10 @@ async function fetchProperty(page, id) {
       supCubierta: data.supCubierta ? `${data.supCubierta}m²` : null,
       supTotal:    data.supTotal    ? `${data.supTotal}m²`    : null,
       scrapedAt: new Date().toISOString() }
-  } catch { return null }
+  } catch (e) {
+    if (e instanceof Bloqueo) throw e
+    return null
+  }
 }
 
 async function main() {
@@ -195,10 +205,19 @@ async function main() {
       errors++
       console.log('⚠️  sin datos')
     }
-    await sleep(500)
+    await sleep(3000) // ritmo suave para que la web no bloquee
   }
 
-  await browser.close()
+  // En Windows el cierre a veces falla por un archivo temporal; no invalida los datos
+  await browser.close().catch(e => console.warn(`⚠️  No se pudo cerrar el navegador: ${e.message}`))
+
+  // Si la web falla o cambia, no pisar la base buena con una vacía o incompleta
+  const anterior = fs.existsSync('./properties.json')
+    ? JSON.parse(fs.readFileSync('./properties.json', 'utf8')).properties?.length || 0
+    : 0
+  if (properties.length === 0 || properties.length < anterior * 0.7) {
+    throw new Error(`Solo se leyeron ${properties.length} propiedades (antes había ${anterior}). No se guarda nada.`)
+  }
 
   fs.writeFileSync('./properties.json', JSON.stringify({
     lastUpdated: new Date().toISOString(),
@@ -210,4 +229,5 @@ async function main() {
   console.log('📄 Archivo: properties.json')
 }
 
-main().catch(console.error)
+// Salir con error para que GitHub avise cuando la actualización falla
+main().catch(err => { console.error(err); process.exit(1) })

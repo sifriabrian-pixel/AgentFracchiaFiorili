@@ -6,6 +6,9 @@ on:
     - cron: '0 10 * * 1'
   workflow_dispatch: # permite correrlo manualmente desde GitHub
 
+permissions:
+  contents: write # para poder subir properties.json actualizado
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
@@ -22,6 +25,10 @@ jobs:
 
       - name: Instalar dependencias
         run: npm ci
+
+      # puppeteer no está en package.json a propósito (rompía el build de Railway)
+      - name: Instalar puppeteer (solo para el scraper)
+        run: npm install --no-save puppeteer@24
 
       - name: Correr scraper
         run: node scraper.js
