@@ -92,7 +92,7 @@ function parseTriggers(text) {
     propiedadInteres: null,
   }
   try {
-    const match = text.match(/<triggers>([\s\S]*?)<\/triggers>/)
+    const match = sinRazonamiento(text).match(/<triggers>([\s\S]*?)<\/triggers>/)
     if (!match) return defaults
     return { ...defaults, ...JSON.parse(match[1]) }
   } catch (err) {
@@ -101,9 +101,12 @@ function parseTriggers(text) {
   }
 }
 
+// A veces el modelo escribe su razonamiento como texto. Si no lo cerró, se descarta todo lo que sigue
+const sinRazonamiento = text => text.replace(/<(reasoning|thinking|analysis)\b[^>]*>[\s\S]*?(<\/\1>|$)/gi, '')
+
 // El bloque interno nunca puede llegar al cliente, tampoco si la respuesta vino cortada y no se cerró
 export function cleanText(text) {
-  return text.replace(/<triggers\b[\s\S]*?(<\/triggers>|$)/g, '').replace(/<\/?tri?g?g?e?r?s?$/, '').trim()
+  return sinRazonamiento(text).replace(/<triggers\b[\s\S]*?(<\/triggers>|$)/g, '').replace(/<\/?tri?g?g?e?r?s?$/, '').replace(/<\/?(reply|response|answer|message)>/gi, '').trim()
 }
 
 function getEnvVars() {
@@ -117,7 +120,7 @@ function getEnvVars() {
 
 let cachedProperties = null
 
-export async function askClaude(history) {
+export async function askClaude(history, esReintento = false) {
   if (!cachedProperties) cachedProperties = loadProperties()
 
   const lastUserMsg = [...history].reverse().find(m => m.role === 'user')
@@ -174,8 +177,13 @@ export async function askClaude(history) {
   const textBlock = response.content.find(b => b.type === 'text')
   const rawText = textBlock?.text || ''
   if (response.stop_reason === 'max_tokens') console.warn('⚠️  Respuesta cortada por max_tokens')
+  if (!/\p{L}/u.test(cleanText(rawText)) && !esReintento) {
+    console.warn('⚠️  Respuesta sin texto para el cliente, se pide de nuevo')
+    return askClaude(history, true)
+  }
   const triggers = parseTriggers(rawText)
-  const text     = cleanText(rawText) || 'Disculpá, tuve un problema técnico. Intentá de nuevo 🙏'
+  const limpio   = cleanText(rawText)
+  const text     = (/\p{L}/u.test(limpio) && limpio) || 'Disculpá, tuve un problema técnico. Intentá de nuevo 🙏'
 
   // Log de uso de cache
   const usage = response.usage

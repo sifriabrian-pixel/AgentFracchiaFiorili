@@ -10,6 +10,7 @@ import { getHistory, addToHistory, getLeadState, updateLeadState, getLeadsPendin
 import { incrementStat, incrementTipo, getStats, formatStatsHtml, esFueraDeHorario } from './src/stats.js'
 import { sendMessage, sendTemplate, markRead, verifySignature, kapsoAMeta } from './src/whatsapp.js'
 import { extractUrls, esPortalUrl, scrapearPropiedad } from './src/scraper.js'
+import { armarMensaje, crearCola, RESPUESTA_ILEGIBLE } from './src/fotos.js'
 import { derivarLead, reintentarAvisos, esDelEquipo, claveEquipo } from './src/derivar.js'
 
 const PORT           = process.env.PORT || 3000
@@ -46,7 +47,14 @@ async function enriquecerConPortal(text) {
   return `${text}\n\n[Datos extraídos automáticamente del aviso:\n${info}]`
 }
 
-async function handleMessage(from, text, profileName) {
+// Fotos (y textos que llegan pegados a ellas): se leen y se contestan juntas
+const colaFotos = crearCola(async (from, partes, profileName) => {
+  const { texto, ilegibles, nadaLegible } = await armarMensaje(partes)
+  console.log(`🖼️  ${from}: ${partes.filter(p => p.foto).length} foto(s), ${ilegibles} sin poder leer`)
+  await handleMessage(from, texto, profileName, { fotoIlegible: ilegibles > 0, respuestaFija: nadaLegible ? RESPUESTA_ILEGIBLE : null })
+})
+
+async function handleMessage(from, text, profileName, { fotoIlegible = false, respuestaFija = null } = {}) {
   const history = getHistory(from)
   const state   = getLeadState(from)
 
@@ -64,7 +72,7 @@ async function handleMessage(from, text, profileName) {
   addToHistory(from, 'user', textEnriquecido)
 
   try {
-    const { text: reply, triggers } = await askClaude(getHistory(from))
+    const { text: reply, triggers } = respuestaFija ? { text: respuestaFija, triggers: {} } : await askClaude(getHistory(from))
     addToHistory(from, 'assistant', reply)
 
     // Pausa proporcional a la longitud de la respuesta (simula escritura)
@@ -85,6 +93,16 @@ async function handleMessage(from, text, profileName) {
 
     await sendMessage(from, reply)
     incrementStat('mensajesEnviados')
+
+    // Una foto que no se pudo ver tiene que mirarla una persona
+    if (fotoIlegible && !triggers.grupoNotificar) {
+      Object.assign(triggers, {
+        grupoNotificar: true,
+        propiedadInteres: triggers.propiedadInteres || 'Mandó una foto que el asistente no pudo ver',
+        resumen: 'Mandó una foto por WhatsApp que el asistente no pudo abrir. Se le pidieron los datos por escrito.',
+        proximoPaso: 'Mirar la foto en el chat y escribirle',
+      })
+    }
 
     // Aviso al equipo con la ficha del lead (una vez por consulta distinta)
     if (triggers.grupoNotificar) {
@@ -147,7 +165,8 @@ const server = http.createServer((req, res) => {
                 : msg.type === 'button' ? msg.button?.text
                 : msg.type === 'interactive' ? (msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title)
                 : null
-              if (!text) continue
+              const foto = msg.type === 'image' ? msg.image?.id : null
+              if (!text && !foto) continue
               const profileName = perfiles[msg.from] || null
               if (esDelEquipo(msg.from)) {
                 // El equipo responde a los avisos: no es un lead. Abre la ventana de 24 h para avisarle sin plantilla.
@@ -155,10 +174,12 @@ const server = http.createServer((req, res) => {
                 console.log(`👥 Mensaje del equipo ignorado (${msg.from})`)
                 continue
               }
-              console.log(`📩 ${msg.from} (${profileName || 'sin nombre'}): ${text.slice(0, 80)}`)
+              console.log(`📩 ${msg.from} (${profileName || 'sin nombre'}): ${foto ? '[foto]' : text.slice(0, 80)}`)
               // Marcar como leído (doble tilde azul)
               if (msg.id) markRead(msg.id).catch(() => {})
-              await handleMessage(msg.from, text, profileName)
+              if (foto) colaFotos.agregar(msg.from, { foto, epigrafe: msg.image.caption || '' }, profileName)
+              else if (colaFotos.tiene(msg.from)) colaFotos.agregar(msg.from, { texto: text }, profileName)
+              else await handleMessage(msg.from, text, profileName)
             }
           }
         }

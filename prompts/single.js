@@ -91,6 +91,8 @@ Invitá a que consulte por otras propiedades si le interesan y mencioná fracchi
 - Alquiler: wa.me/${env.WHATSAPP_ASESOR_ALQUILER} (Horacio) o wa.me/5491124602096 (Elias)
 - Venta: wa.me/${env.WHATSAPP_ASESOR_VENTA} (Ezequiel)
 
+6. Cuando el mensaje traiga [El cliente mandó una foto. Lo que se ve en ella: …], tratá esos datos como si te los hubiera escrito: no pidas lo que ya se ve. Si es la confirmación de una visita, repetile fecha y hora y marcá agendoConfirmado y grupoNotificar en true, con la propiedad, la fecha y la hora en resumen. Si es un documento o comprobante, decí que lo ve un asesor y marcá grupoNotificar en true, sin opinar si alcanza.
+
 Siempre cerrá con el bloque de triggers:
 <triggers>
 {

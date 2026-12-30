@@ -63,6 +63,27 @@ export async function sendTemplate(to, name, language = 'es_AR', params = []) {
   return post({ to, type: 'template', template })
 }
 
+// Baja un archivo recibido. Kapso entrega un enlace propio (download_url); Meta, uno que pide el token.
+export async function bajarArchivo(mediaId) {
+  const conTiempo = { signal: AbortSignal.timeout(20000) }
+  const res = await fetch(`${apiBase()}/${mediaId}?phone_number_id=${process.env.WHATSAPP_PHONE_NUMBER_ID}`, { headers: encabezados(), ...conTiempo })
+  if (!res.ok) throw new Error(`archivo ${res.status}`)
+  const datos = await res.json()
+  const archivo = datos.download_url
+    ? await fetch(datos.download_url, conTiempo)
+    : await fetch(datos.url, { headers: encabezados(), ...conTiempo })
+  if (!archivo.ok) throw new Error(`descarga ${archivo.status}`)
+  return Buffer.from(await archivo.arrayBuffer())
+}
+
+// Estado de una plantilla en Meta (APPROVED, PENDING…), o null si no se pudo consultar
+export async function estadoPlantilla(wabaId, name, language) {
+  const res = await fetch(`${apiBase()}/${wabaId}/message_templates?limit=100`, { headers: encabezados(), signal: AbortSignal.timeout(10000) })
+  if (!res.ok) throw new Error(`plantillas ${res.status}`)
+  const { data = [] } = await res.json()
+  return data.find(t => t.name === name && t.language === language)?.status || null
+}
+
 export async function markRead(messageId) {
   return post({ status: 'read', message_id: messageId })
 }

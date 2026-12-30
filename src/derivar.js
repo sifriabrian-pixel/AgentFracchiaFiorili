@@ -1,9 +1,14 @@
 // src/derivar.js — Aviso de leads al equipo (Elías) con ficha y contexto
 import crypto from 'crypto'
-import { sendMessage, sendTemplate } from './whatsapp.js'
+import { sendMessage, sendTemplate, estadoPlantilla } from './whatsapp.js'
 import { addNotice, getNotices, removeNotice, bumpNotice, getLeadState } from './memory.js'
 
-const PLANTILLA   = { name: 'aviso_lead', language: 'es_AR' }
+// Meta cobra y limita aviso_lead como marketing (a Elías le rebotaba con 131049). lead_asignado es
+// la misma ficha como aviso de servicio: se usa sola apenas Meta la aprueba.
+const PLANTILLA       = { name: 'aviso_lead', language: 'es_AR' }
+const PLANTILLA_NUEVA = { name: 'lead_asignado', language: 'es_AR' }
+const WABA_ID         = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '1808361589846956'
+const REVISAR_CADA_MS = 10 * 60 * 1000
 const VENTANA_MS  = 23.5 * 3600 * 1000
 const VIGENCIA_MS = 48 * 3600 * 1000
 
@@ -58,13 +63,26 @@ export function armarParametros({ from, profileName, triggers, resumenFallback }
   ].map(v => limpiar(v))
 }
 
+let nueva = { aprobada: false, vista: 0 }
+async function plantillaVigente() {
+  if (Date.now() - nueva.vista > REVISAR_CADA_MS) {
+    try {
+      nueva = { aprobada: await estadoPlantilla(WABA_ID, PLANTILLA_NUEVA.name, PLANTILLA_NUEVA.language) === 'APPROVED', vista: Date.now() }
+    } catch (err) {
+      console.warn('⚠️  No se pudo consultar la plantilla nueva:', err.message)
+    }
+  }
+  return nueva.aprobada ? PLANTILLA_NUEVA : PLANTILLA
+}
+
 async function enviar(notice) {
   const equipo = getLeadState(claveEquipo(notice.to))
   // Si el equipo escribió a la línea hace menos de 24 h, el texto libre no se cobra
   if (equipo.lastMessageAt && Date.now() - equipo.lastMessageAt < VENTANA_MS) {
     await sendMessage(notice.to, cuerpo(notice.params))
   } else {
-    await sendTemplate(notice.to, PLANTILLA.name, PLANTILLA.language, notice.params)
+    const plantilla = await plantillaVigente()
+    await sendTemplate(notice.to, plantilla.name, plantilla.language, notice.params)
   }
 }
 
